@@ -1,0 +1,425 @@
+<!-- principal.html - Panel de Control orientado a objetos -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artsys - Panel de Control</title>
+    <link rel="stylesheet" href="principal.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!--
+        Estructura basada en entidades: Producto, Bodega, Carrito, Transaccion.
+        Cada sección del main corresponde a una entidad o proceso del dominio.
+    -->
+</head>
+<body>
+    <div id="globalMessages" style="position:fixed;top:0;left:0;width:100%;z-index:9999;display:flex;flex-direction:column;align-items:center;pointer-events:none;"></div>
+    <header class="artisanal-header">
+        <div class="header-left">
+            <div class="logo-logout-group">
+                <img src="Login/logo.jpeg" alt="Logo de ArtSys" class="header-logo-img">
+            </div>
+            <div class="header-title-group">
+                <h1 class="artisanal-logo">ArtSys</h1>
+                <p class="artisanal-tagline">Gestión de Artesanías</p>
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="user-info-row">
+                <span class="user-label">Usuario:</span>
+                <span id="userName" class="user-value"></span>
+            </div>
+            <div class="user-info-row">
+                <span class="user-label">Empresa:</span>
+                <span id="userCompany" class="user-value"></span>
+            </div>
+            <div class="user-info-row">
+                <span class="user-label">Rol:</span>
+                <span id="userRole" class="user-value"></span>
+            </div>
+        </div>
+        <div class="header-right">
+            <button id="logoutButton" class="logout-button">
+                <img src="Panel/Cerrar.png" alt="Cerrar Sesión" class="out-button-img" >
+            </button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Barra lateral de navegación -->
+        <aside class="sidebar">
+            <nav>
+                <p>Mi Panel de Control</p>
+                <!-- Botones de navegación por entidad/proceso -->
+                <button id="btnMisProductos" class="nav-button" data-section="misProductos">
+                    <img src="Panel/Misproductos.png" alt="Mis Productos">
+                    <span>Mis Productos</span>
+                </button>
+                <button id="btnBodegas" class="nav-button" data-section="bodegas">
+                    <img src="Panel/Crearbodega.png" alt="Bodegas">
+                    <span>Bodegas</span>
+                </button>
+                <button id="btnEntradas" class="nav-button" data-section="entradas">
+                    <img src="Panel/Entradas.png" alt="Entradas">
+                    <span>Ingresos</span>
+                </button>
+                <button id="btnSalidas" class="nav-button" data-section="salidas">
+                    <img src="Panel/salidas.png" alt="Salidas">
+                    <span>Ventas</span>
+                </button>
+                <button id="btnBajas" class="nav-button" data-section="bajas">
+                    <img src="Panel/Bajas.png" alt="Bajas">
+                    <span>Perdidas</span>
+                </button>
+                <button id="btnFinanzas" class="nav-button" data-section="finanzas">
+                    <img src="Panel/Finanzas.png" alt="Finanzas">
+                    <span>Finanzas</span>
+                </button>
+            </nav>
+        </aside>
+
+        <!-- Área principal de contenido -->
+        <main class="content-area">
+            <!-- Sección de bodegas -->
+            <section id="bodegas" class="content-section">
+                <h2>Mis Bodegas</h2>
+                <form id="createWarehouseForm">
+                    <div class="input-group-inline">
+                        <label for="newWarehouseName">Nombre de la Bodega:</label>
+                        <input type="text" id="newWarehouseName" required>
+                        <button type="submit" class="warehouse-save-btn">
+                            Registrar Bodega
+                            <img src="Panel/Crearbodega.png" alt="Guardar Bodega" class="warehouse-save-icon">
+                        </button>
+                    </div>
+                    <p id="warehouseMessage" class="message"></p>
+                </form>
+                <div class="table-container">
+                    <table id="warehousesTable">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Fecha de Creación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="2">No hay bodegas registradas aún.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <!-- Sección de productos (clase Producto) -->
+            <section id="misProductos" class="content-section">
+                <h2>Mis Productos</h2>
+                <div class="section-header">
+                    <div class="input-group-inline">
+                        <label for="warehouseSelect">Bodega:</label>
+                        <select id="warehouseSelect"></select>
+                    </div>
+                </div>
+                <!-- Filtro de productos -->
+                <div class="product-filters">
+                    <input type="text" id="productSearch" placeholder="Buscar producto por nombre...">
+                </div>
+                <!-- Tabla de productos -->
+                <h3>Lista de Productos</h3>
+                <div class="table-container">
+                    <table id="productsTable">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Tamaño</th>
+                                <th>Precio Venta</th>
+                                <th>Stonk</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="4">No hay productos registrados aún.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Modal de detalles de producto -->
+                <div id="productDetailModal" class="modal">
+                    <div class="modal-content">
+                        <span class="close-button">&times;</span>
+                        <div class="modal-header-with-img">
+                            <h3>Detalles del Producto</h3>
+                            <button id="deleteProductBtn" class="action-button delete-button">Eliminar</button>
+                            <button id="editProductBtn" class="action-button edit-button">Editar</button>
+                        </div>
+                        <div id="productDetailsContent"></div>
+                    </div>
+                </div>
+                <!-- Modal de detalles completos del producto -->
+                <div id="fullProductDetailModal" class="modal">
+                    <div class="modal-content">
+                        <span class="close-button" id="closeFullProductModal">&times;</span>
+                        <h3>Detalles completos del producto</h3>
+                        <div id="fullProductDetailsContent"></div>
+
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección de entradas (registro de productos) -->
+            <section id="entradas" class="content-section">
+                <h2 class="entrada-title">Ingreso de Productos</h2>
+                
+                <!-- Captura mediante fotos -->
+                <div class="capture-section">
+                    <div class="ventas-ocr-group" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+                        <label>Captura mediante fotos:</label>
+                        <button id="ocrButtonEntradas" class="ocr-button">
+                            <img src="Panel/Ocr.png" alt="OCR" class="ocr-icon">
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Captura manual -->
+                <div class="manual-capture-section">
+                    <h3>Captura manual</h3>
+                    <form id="entryForm" class="bajas-card">
+                        <div class="input-group">
+                            <label for="entryWarehouseSelect">Bodega:</label>
+                            <select id="entryWarehouseSelect" required>
+                                <option value="">Seleccionar bodega de alojamiento.</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="entryProductName">Nombre:</label>
+                            <div class="autocomplete-group" style="position:relative;">
+                                <input type="text" id="entryProductName" placeholder="Coloca el nombre del producto sin abreviaciones." required>
+                                <div id="entrySearchResults" class="search-results-dropdown"></div>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="entrySize">Tamaño:</label>
+                            <div class="size-input-group">
+                                <input type="number" id="entrySizeNumber" placeholder="Número del tamaño ej. 1.5" min="0" step="any" style="width: 36%; text-align: right;">
+                                <span class="separator">-></span>
+                                <select id="entrySizeType" class="size-type-select" style="width: 59%;">
+                                    <option value="">Tipo del tamaño</option>
+                                    <option value="litros">Litros</option>
+                                    <option value="kilos">Kilos</option>
+                                    <option value="mililitros">Mililitros</option>
+                                    <option value="onzas">Onzas</option>
+                                    <option value="pulgadas">Pulgadas</option>
+                                    <option value="centimetros">Centimetros</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="entryStock">Cantidad:</label>
+                            <span id="entryStockInfo" style="margin-left:12px;color:#8B4513;font-weight:600;"></span>
+                            <div class="dual-input">
+                                <input type="number" id="entryStockUnit" placeholder="Por unidad" min="0" step="any">
+                                <span class="separator">ó</span>
+                                <input type="number" id="entryStockDozen" placeholder="Por docena" min="0" step="any">
+                            </div>
+                            <div id="entryFinalStockInfo" style="margin-top:4px;color:#a67c52;font-weight:500;"></div>
+                        </div>
+                        <div class="input-group">
+                            <label for="entryEntryPrice">Precio de compra:</label>
+                            <div class="dual-input">
+                                <input type="number" id="entryEntryPriceUnit" placeholder="Por unidad" min="0" step="any">
+                                <span class="separator">ó</span>
+                                <input type="number" id="entryEntryPriceTotal" placeholder="Precio total de compra" min="0" step="any">
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="entrySalePrice">Precio de venta:</label>
+                            <div class="dual-input">
+                                <input type="number" id="entrySalePriceUnit" placeholder="Por unidad" min="0" step="any">
+                                <span class="separator">ó</span>
+                                <input type="number" id="entrySalePriceDozen" placeholder="Por docena(si aplica)" min="0" step="any">
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="register-button">
+                            Registrar Producto
+                            <img src="Panel/Entradas.png" alt="Registrar" class="register-icon">
+                        </button>
+                        <p id="entryMessage" class="message"></p>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Sección de salidas (clase Carrito) -->
+            <section id="salidas" class="content-section">
+                <h2 class="ventas-title">Ventas</h2>
+                <div class="capture-section">
+                    <div class="ventas-ocr-group" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;">
+                        <span style="font-weight:800;">Venta mediante fotos:</span>
+                        <button id="ocrButtonVentas" class="ocr-button">
+                            <img src="Panel/Ocr.png" alt="OCR" class="ocr-icon">
+                        </button>
+                    </div>
+                </div>
+                <div id="saleErrorMessage" class="message" style="display:none;margin-bottom:10px;"></div>
+                <div class="ventas-card">
+                    <div class="ventas-form">
+                        <div class="ventas-form-row ventas-form-row-horizontal" >
+                            <label for="saleWarehouseSelect">Bodega:</label>
+                            <select id="saleWarehouseSelect" style="width: 100%;"></select>
+                        </div>
+                        <div class="ventas-form-row ventas-form-row-horizontal">
+                            <label for="saleProductSearch">Producto:</label>
+                            <div class="autocomplete-group" style="flex:1;">
+                                <input type="text" id="saleProductSearch" placeholder="Buscar producto...">
+                                <div id="saleSearchResults" class="search-results-dropdown"></div>
+                            </div>
+                        </div>
+                        <div class="ventas-form-row ventas-form-row-horizontal">
+                            <label for="saleQuantityUnit">Cantidad:</label>
+                            <div class="dual-input-inline">
+                                <input type="number" id="saleQuantityUnit" style="width: 40%;" placeholder="Por unidad" min="0" step="any">
+                                <span class="separator">ó</span>
+                                <input type="number" id="saleQuantityDozen" style="width: 40%;" placeholder="Por docena" min="0" step="any">
+                            </div>
+                            <label for="saleSizeSelect" style="margin-left:16px;">Tamaño:</label>
+                            <select id="saleSizeSelect" style="width: 100%;">
+                                <option value="" >Seleccionar tamaño</option>
+                            </select>
+                        </div>
+                        <div class="ventas-form-row ventas-precio-btns" style="display: flex; padding-top: 20px; gap: 20px;" >
+                            <button id="addByUnitBtn" class="precio-btn">
+                                Precio por unidad
+                                <img src="Panel/salidas.png" alt="Agregar al carrito" class="precio-icon">
+                            </button>
+                            <button id="addByDozenBtn" class="precio-btn">
+                                Precio por docena
+                                <img src="Panel/salidas.png" alt="Agregar al carrito" class="precio-icon">
+                            </button>
+                        </div>
+                    </div>
+                    <h3>Carrito de Venta</h3>
+                    <div class="cart-container">
+                        <!-- TABLA TRANSPUESTA: productos como columnas -->
+                        <table id="cartTable">
+                            <thead>
+                                <!-- La cabecera ahora será dinámica desde JS -->
+                            </thead>
+                            <tbody>
+                                <!-- El cuerpo será generado dinámicamente desde JS -->
+                            </tbody>
+                            <tfoot>
+                                <!-- El total irá aquí -->
+                            </tfoot>
+                        </table>
+                    </div>
+                    <!-- Fin cambio tabla transpuesta -->
+                    <div class="cart-actions">
+                        <button id="completeSaleBtn" class="cart-action-btn">
+                            Concretar venta
+                            <img src="Panel/Registrar.png" alt="Agregar al carrito" class="cart-icon">
+                        </button>
+                        <button id="clearCartBtn" class="cart-action-btn delete-button">
+                            Limpiar carrito
+                            <img src="Panel/vaciacarrito.png" alt="Limpiar" class="cart-icon">
+                        </button>
+                    </div>
+                    <p id="saleMessage" class="message"></p>
+                </div>
+            </section>
+
+            <!-- Sección de bajas (registro de bajas de productos) -->
+            <section id="bajas" class="content-section"> 
+                <h2 class="bajas-title">Pérdidas de productos</h2>
+                    <div class="capture-section">
+                        <div class="bajas-subtitle-group">
+                            <span class="bajas-subtitle" >Baja mediante fotos:</span>
+                            <button id="ocrButtonBajas" class="bajas-btn ocr-button">
+                                <img src="Panel/Ocr.png" alt="OCR" class="ocr-icon">
+                            </button>
+                        </div>
+                    </div>
+                <div class="bajas-card">
+                    <h3 class="bajas-subtitle">Baja manual</h3>
+                    <form class="bajas-form">
+                        <label for="lowWarehouseSelect">Bodega:</label>
+                        <select id="lowWarehouseSelect" class="lowWarehouseSelect"></select>
+                        <label for="lowProductSearch">Producto:</label>
+                        <div class="autocomplete-group" style="position:relative;">
+                            <input type="text" id="lowProductSearch" placeholder="Buscar producto.">
+                            <div id="lowSearchResults" class="search-results-dropdown"></div>
+                        </div>
+                        <label for="lowSizeSelect" >Tamaño:</label>
+                        <select id="lowSizeSelect" style="width: 100%;" disabled>
+                            <option value="" >Seleccionar tamaño.</option>
+                        </select>
+                        <label for="lowQuantity">Cantidad:</label>
+                        <input type="number" id="lowQuantity" min="1" placeholder="Ej. 12." class="lowQuantity">
+                        <div id="lowStockInfo"></div>
+                        <button id="completeLowBtn" class="baja-btn" type="button">
+                            Dar de baja productos
+                            <img src="Panel/Bajas.png" alt="Eliminar" class="baja-icon">
+                        </button>
+                        <p id="lowMessage" class="message"></p>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Sección de finanzas (clase Transaccion) -->
+            <section id="finanzas" class="content-section">
+                <h2>Finanzas Mensuales</h2>
+                <div class="finance-filters">
+                    <div class="input-group-inline" style="justify-content: center;">
+                        <label for="financeMonthSelect">Mes:</label>
+                        <input type="month" id="financeMonthSelect">
+                        <button id="filterFinancesBtn" class="filter-button">
+                            <img src="Panel/Filtrar.png" alt="Filtrar" class="filter-icon">
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabla de transacciones -->
+                <h3>Transacciones Registradas </h3>
+                <div class="table-container">
+                    <table id="transactionsTable">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Tipo de Transacción</th>
+                                <th>Nombre</th>
+                                <th>Tamaño</th>
+                                <th>Cantidad</th>
+                                <th>Precio Unitario</th>
+                                <th>Monto Total</th>
+                                <th>Nombre de Usuario</th>
+                                <th>Nombre de Bodega</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="9">No hay transacciones registradas para el período seleccionado.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="financeMessage" class="message"></p>
+            </section>
+        </main>
+    </div>
+
+
+    <!-- Modal de confirmación de cierre de sesión -->
+    <div id="logoutConfirmModal" class="modal" style="display:none;">
+      <div class="modal-content" style="max-width:400px;text-align:center;margin-right: 20%;">
+        <span class="close-button" id="closeLogoutConfirmModal" style="float:right;font-size:1.5em;cursor:pointer;">&times;</span>
+        <h3>¿Seguro que quieres cerrar sesión?</h3>
+        <button id="confirmLogoutBtn" class="action-button" style="margin-top:20px;">Sí, cerrar sesión</button>
+      </div>
+    </div>
+
+    <!-- OCR Modal (pantalla completa) -->
+    <div id="ocrModal" class="modal ocr-modal" style="display:none;z-index:2000;">
+      <div class="ocr-modal-content" id="ocrModalContent">
+        <!-- El contenido del modal se llenará dinámicamente desde JS -->
+      </div>
+    </div>
+
+    <!-- Librerías OCR y OpenCV.js -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script async src="https://docs.opencv.org/4.x/opencv.js"></script>
+
+    <script src="principal.js"></script>
+</body>
+</html> 
